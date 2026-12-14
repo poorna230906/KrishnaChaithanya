@@ -195,6 +195,15 @@ class AppLocalDatabase {
     }).toList();
   }
 
+  /// Clears all user-scoped cached tables on logout so cached student or
+  /// attendance records are never visible to the next user on a shared device.
+  void clearUserCache() {
+    _cachedClasses.clear();
+    _cachedStudents.clear();
+    _cachedAttendance.clear();
+    _teacherAttendance.clear();
+  }
+
   /// Closes database connection.
   void dispose() {
     _preferences.clear();

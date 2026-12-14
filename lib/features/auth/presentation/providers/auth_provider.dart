@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:slkc_app/core/supabase/supabase_config.dart';
 import 'package:slkc_app/features/auth/data/repositories/auth_repository.dart';
 import 'package:slkc_app/features/auth/domain/models/user_profile.dart';
+import 'package:slkc_app/features/sync/presentation/providers/sync_provider.dart';
 
 /// Provides the singleton instance of [AuthRepository].
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -69,9 +70,10 @@ class AuthNotifier extends AsyncNotifier<UserProfile?> {
     });
   }
 
-  /// Logs out of Supabase and resets state to null.
+  /// Logs out of Supabase, clears locally cached user/student data, and resets state to null.
   Future<void> logout() async {
     state = const AsyncLoading();
+    ref.read(localDatabaseProvider).clearUserCache();
     await _repository.signOut();
     state = const AsyncData(null);
   }

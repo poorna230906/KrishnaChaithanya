@@ -50,4 +50,5 @@ app.*.map.json
 # Supabase CLI temp files
 supabase/.temp/
 
-login_pass.md 
+login_pass.md
+test_api_key.local.txt

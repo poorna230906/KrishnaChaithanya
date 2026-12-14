@@ -177,8 +177,9 @@ async function executeAiCompletionWithFallback(
   throw new Error(`AI generation services are currently busy or reached free quotas (${failedSummary}). Please try again in a few moments.`);
 }
 
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") || "*";
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };
@@ -409,7 +410,7 @@ serve(async (req: Request) => {
     console.error("[generate-content Error]:", err);
     return new Response(
       JSON.stringify({
-        error: (err as Error).message || "An unexpected error occurred while generating teaching material.",
+        error: "AI generation is temporarily unavailable. Please try again in a few moments.",
       }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

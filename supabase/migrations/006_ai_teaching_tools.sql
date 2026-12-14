@@ -112,7 +112,7 @@ CREATE POLICY "teacher_insert_ai_content"
     AND created_by = auth.uid()
   );
 
--- Teachers: update only their own content (cannot unshare or edit another teacher's item)
+-- Teachers: update only their own content (cannot share or edit another teacher's item)
 CREATE POLICY "teacher_update_ai_content"
   ON ai_content FOR UPDATE
   USING (
@@ -122,6 +122,7 @@ CREATE POLICY "teacher_update_ai_content"
   WITH CHECK (
     is_active_user()
     AND created_by = auth.uid()
+    AND is_shared = false
   );
 
 -- Teachers: delete only their own content

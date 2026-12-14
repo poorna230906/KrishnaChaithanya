@@ -21,8 +21,9 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // CORS headers so the Flutter app can call this function.
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") || "*";
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };
@@ -84,7 +85,7 @@ serve(async (req: Request) => {
       );
     }
 
-    // ── 3. Parse the request body ──────────────────────────
+    // ── 3. Parse and validate the request body ─────────────
     const { email, password, name, role } = await req.json();
 
     if (!email || !password || !name) {
@@ -94,16 +95,42 @@ serve(async (req: Request) => {
       );
     }
 
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanName = String(name).trim().slice(0, 120);
+    const cleanRole = String(role ?? "teacher").trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return new Response(
+        JSON.stringify({ error: "Invalid email format" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (String(password).length < 8) {
+      return new Response(
+        JSON.stringify({ error: "Password must be at least 8 characters" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Prevent arbitrary admin role escalation via create-teacher endpoint
+    if (cleanRole.toLowerCase() === "admin") {
+      return new Response(
+        JSON.stringify({ error: "Cannot assign admin role via this endpoint" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // ── 4. Create the teacher using the service role key ───
     //    The service role key has full access and bypasses RLS.
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
     const { data: newUser, error: createError } =
       await adminClient.auth.admin.createUser({
-        email,
-        password,
+        email: cleanEmail,
+        password: String(password),
         email_confirm: true, // Skip email verification for school accounts
-        user_metadata: { name, role: role ?? "teacher" },
+        user_metadata: { name: cleanName },
       });
 
     if (createError) {
@@ -111,6 +138,14 @@ serve(async (req: Request) => {
         JSON.stringify({ error: createError.message }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // Explicitly set the validated role server-side (handle_new_user defaults to 'teacher')
+    if (cleanRole && cleanRole.toLowerCase() !== "teacher") {
+      await adminClient
+        .from("profiles")
+        .update({ role: cleanRole, name: cleanName })
+        .eq("id", newUser.user.id);
     }
 
     // ── 5. Return the new user's id ────────────────────────
@@ -127,8 +162,9 @@ serve(async (req: Request) => {
       }
     );
   } catch (err) {
+    console.error("[create-teacher Error]:", err);
     return new Response(
-      JSON.stringify({ error: err.message }),
+      JSON.stringify({ error: "Internal server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

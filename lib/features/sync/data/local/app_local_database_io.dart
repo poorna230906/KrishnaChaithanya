@@ -427,6 +427,17 @@ class AppLocalDatabase {
     return results.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+  /// Clears all user-scoped cached tables on logout so cached student or
+  /// attendance records are never visible to the next user on a shared device.
+  void clearUserCache() {
+    if (_db == null) return;
+    final db = database;
+    db.execute('DELETE FROM cached_classes;');
+    db.execute('DELETE FROM cached_students;');
+    db.execute('DELETE FROM cached_attendance;');
+    db.execute('DELETE FROM teacher_attendance;');
+  }
+
   /// Closes database connection.
   void dispose() {
     _db?.dispose();

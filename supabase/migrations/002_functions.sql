@@ -119,7 +119,9 @@ $$;
 
 -- ============================================================
 -- B. TRIGGER: Auto-create a profile when a new auth user signs up
--- The Edge Function passes name & role via raw_user_meta_data.
+-- Security: NEVER trust client-supplied raw_user_meta_data->>'role'.
+-- Always default new accounts to 'teacher'. Privileged Edge Functions
+-- (e.g. create-teacher) explicitly update profiles.role via service_role.
 -- ============================================================
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER
@@ -132,7 +134,7 @@ BEGIN
     NEW.id,
     NEW.email,
     COALESCE(NEW.raw_user_meta_data ->> 'name', split_part(NEW.email, '@', 1)),
-    COALESCE(NEW.raw_user_meta_data ->> 'role', 'teacher')
+    'teacher'
   );
   RETURN NEW;
 END;

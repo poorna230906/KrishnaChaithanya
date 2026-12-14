@@ -362,6 +362,7 @@ CREATE POLICY "teacher_insert_attendance"
   WITH CHECK (
     is_active_user()
     AND teacher_has_class_access(class_id, date)
+    AND date = school_today()
     AND marked_by = auth.uid()
   );
 
@@ -370,10 +371,12 @@ CREATE POLICY "teacher_update_attendance"
   USING (
     is_active_user()
     AND teacher_has_class_access(class_id, date)
+    AND date = school_today()
   )
   WITH CHECK (
     is_active_user()
     AND teacher_has_class_access(class_id, date)
+    AND date = school_today()
     AND marked_by = auth.uid()
   );
 

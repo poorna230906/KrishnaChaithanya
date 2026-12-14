@@ -6,6 +6,22 @@ import '../../domain/models/report_models.dart';
 
 /// Service responsible for generating and sharing CSV exports of attendance reports.
 class CsvExportService {
+  /// Neutralizes spreadsheet formula injection (CWE-1236) by prefixing cells
+  /// starting with `=`, `+`, `-`, `@`, `\t`, or `\r` with a single quote.
+  static dynamic _sanitizeCell(dynamic value) {
+    if (value is! String || value.isEmpty) return value;
+    final first = value[0];
+    if (first == '=' ||
+        first == '+' ||
+        first == '-' ||
+        first == '@' ||
+        first == '\t' ||
+        first == '\r') {
+      return "'$value";
+    }
+    return value;
+  }
+
   /// Generates the raw CSV string from an [AttendanceReportSummary].
   static String generateCsv(AttendanceReportSummary summary) {
     final rows = <List<dynamic>>[];
@@ -13,7 +29,7 @@ class CsvExportService {
     // Header Metadata
     rows.add(['SCHOOL ATTENDANCE REPORT']);
     rows.add(['Generated At', DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())]);
-    rows.add(['Target Class', summary.className ?? 'All Classes']);
+    rows.add(['Target Class', _sanitizeCell(summary.className ?? 'All Classes')]);
     rows.add([
       'Date Range',
       '${DateFormat('yyyy-MM-dd').format(summary.startDate)} to ${DateFormat('yyyy-MM-dd').format(summary.endDate)}'
@@ -41,9 +57,9 @@ class CsvExportService {
     for (final s in summary.students) {
       final isLow = s.isLowAttendance(summary.threshold);
       rows.add([
-        s.rollNo,
-        s.studentName,
-        s.className,
+        _sanitizeCell(s.rollNo),
+        _sanitizeCell(s.studentName),
+        _sanitizeCell(s.className),
         s.totalSessions,
         s.presentCount,
         s.absentCount,
